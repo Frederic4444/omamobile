@@ -1,0 +1,57 @@
+#!/bin/sh
+# SPDX-License-Identifier: MIT
+# Enable s2idle wake sources on dodge. Writes only sysfs power/wakeup
+# and /sys/power/mem_sleep. Never opens a block device or a partition.
+# The board DTS wakeup-source flags live in linux-omamobile, not here.
+# Untested on hardware.
+set -eu
+
+log() { echo "omamobile-dodge-wake-enable: $*"; }
+
+if [ -w /sys/power/mem_sleep ]; then
+	if grep -qw s2idle /sys/power/mem_sleep; then
+		echo s2idle > /sys/power/mem_sleep
+		log "mem_sleep=s2idle"
+	fi
+fi
+
+enable_wakeup() {
+	dev=$1
+	f=$dev/power/wakeup
+	[ -f "$f" ] || return 0
+	[ -w "$f" ] || return 0
+	echo enabled > "$f" || true
+}
+
+# Power button, RTC alarm, USB/charger, IPA/modem, PCIe Wi-Fi.
+for d in /sys/devices/platform/* /sys/devices/platform/*/* \
+	/sys/bus/platform/devices/* /sys/bus/pci/devices/* \
+	/sys/bus/usb/devices/* /sys/class/rtc/* /sys/class/power_supply/* \
+	/sys/class/net/*; do
+	[ -e "$d" ] || continue
+	name=$(basename "$d")
+	driver=
+	[ -L "$d/driver" ] && driver=$(basename "$(readlink "$d/driver")")
+	case "$name:$driver" in
+		*pwrkey*|*pmic_pwrkey*|*pm8941*pwrkey*) enable_wakeup "$d" ;;
+		*rtc*|*pm8xxx*|*pmk8350-rtc*) enable_wakeup "$d" ;;
+		*usb*|*dwc3*|*pmic-glink*|*pmic_glink*) enable_wakeup "$d" ;;
+		*ipa*|*remoteproc*|*mpss*|*mss*) enable_wakeup "$d" ;;
+		*pcie*|*pci*) enable_wakeup "$d" ;;
+	esac
+	case "$driver" in
+		pm8941-pwrkey|rtc-pm8xxx|dwc3|dwc3-qcom|qcom-ipa|qcom-q6v5-pas|pcie-qcom|ath12k_pci)
+			enable_wakeup "$d"
+			;;
+	esac
+done
+
+# PCI Wi-Fi endpoint 17cb:110e (WCN7860 / peach).
+for d in /sys/bus/pci/devices/*; do
+	[ -r "$d/vendor" ] || continue
+	if [ "$(cat "$d/vendor")" = 0x17cb ] && [ "$(cat "$d/device")" = 0x110e ]; then
+		enable_wakeup "$d"
+	fi
+done
+
+log "wake sources enabled"

@@ -1,0 +1,17 @@
+#!/bin/sh
+# SPDX-License-Identifier: MIT
+# Root helper: enter s2idle after the idle screen has been off.
+# Honours Omarchy stay-awake if the stamp exists under any home.
+# Untested on hardware.
+set -eu
+
+for f in /home/*/.local/state/omarchy/indicators/stay-awake \
+	/root/.local/state/omarchy/indicators/stay-awake; do
+	[ -f "$f" ] && exit 0
+done
+
+if [ -r /sys/power/mem_sleep ] && grep -qw s2idle /sys/power/mem_sleep; then
+	echo s2idle > /sys/power/mem_sleep || true
+fi
+
+exec systemctl suspend

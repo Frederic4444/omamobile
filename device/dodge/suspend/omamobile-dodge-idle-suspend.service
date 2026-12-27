@@ -1,0 +1,10 @@
+# SPDX-License-Identifier: MIT
+# Untested on hardware.
+[Unit]
+Description=Enter s2idle after dodge idle screen-off
+After=omamobile-dodge-wake-enable.service
+
+[Service]
+Type=oneshot
+ExecStartPre=/bin/rm -f /run/omamobile-dodge/idle-suspend
+ExecStart=/usr/local/sbin/omamobile-dodge-idle-suspend

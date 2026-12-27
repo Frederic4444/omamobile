@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: MIT
+# Untested on hardware.
+[Unit]
+Description=Watch for dodge idle-suspend stamp
+
+[Path]
+PathExists=/run/omamobile-dodge/idle-suspend
+MakeDirectory=yes
+
+[Install]
+WantedBy=multi-user.target
