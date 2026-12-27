@@ -1,0 +1,70 @@
+#!/bin/sh
+# SPDX-License-Identifier: MIT
+# Recover the CDC NCM gadget after a cable replug.
+# Touches only USB role/UDC/configfs sysfs and usb0. Never opens a
+# block device or writes a partition.
+# The dwc3 VBUS-override hypothesis belongs in linux-omamobile.
+# Untested on hardware.
+set -eu
+
+log() { echo "omamobile-dodge-usb-recover: $*"; }
+
+GADGET=/sys/kernel/config/usb_gadget/g1
+role_node=
+for n in /sys/class/usb_role/*; do
+	[ -e "$n/role" ] || continue
+	role_node=$n
+	break
+done
+
+udc=
+for n in /sys/class/udc/*; do
+	[ -e "$n" ] || continue
+	udc=$(basename "$n")
+	break
+done
+
+# Ask the role switch for peripheral. Userspace control is enabled on dwc3.
+if [ -n "$role_node" ] && [ -w "$role_node/role" ]; then
+	cur=$(cat "$role_node/role" 2>/dev/null || true)
+	if [ "$cur" != device ]; then
+		echo device > "$role_node/role" || true
+		log "role $cur -> device"
+	fi
+fi
+
+[ -n "$udc" ] || { log "no UDC"; exit 0; }
+[ -d "$GADGET" ] || { log "no configfs gadget g1"; exit 0; }
+
+bound=$(cat "$GADGET/UDC" 2>/dev/null || true)
+state=$(cat "/sys/class/udc/$udc/state" 2>/dev/null || true)
+
+need=0
+[ "$bound" = "$udc" ] || need=1
+case "$state" in
+	configured|connected|addressed) ;;
+	*) need=1 ;;
+esac
+[ -d /sys/class/net/usb0 ] || need=1
+
+if [ "$need" = 0 ]; then
+	exit 0
+fi
+
+log "recover udc=$udc bound=${bound:-none} state=${state:-none}"
+
+# Soft reconnect: drop the UDC bind, then bind again.
+echo "" > "$GADGET/UDC" || true
+sleep 0.3
+echo "$udc" > "$GADGET/UDC" || true
+
+if [ -e "/sys/class/udc/$udc/soft_connect" ]; then
+	echo 0 > "/sys/class/udc/$udc/soft_connect" || true
+	sleep 0.2
+	echo 1 > "/sys/class/udc/$udc/soft_connect" || true
+fi
+
+if command -v networkctl >/dev/null 2>&1; then
+	networkctl reconfigure usb0 2>/dev/null || true
+fi
+log "recovery attempted"

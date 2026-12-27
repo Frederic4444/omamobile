@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: MIT
+# Untested on hardware.
+[Unit]
+Description=Watch dodge USB gadget UDC bind
+
+[Path]
+PathChanged=/sys/class/udc
+PathExists=/sys/class/net/usb0
+
+[Install]
+WantedBy=multi-user.target

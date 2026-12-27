@@ -1,0 +1,12 @@
+# SPDX-License-Identifier: MIT
+# Poll because a stuck gadget may emit no udev event. Untested on hardware.
+[Unit]
+Description=Poll dodge USB NCM gadget recovery
+
+[Timer]
+OnBootSec=20
+OnUnitActiveSec=5
+AccuracySec=1
+
+[Install]
+WantedBy=timers.target
