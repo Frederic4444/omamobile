@@ -1,0 +1,29 @@
+#!/bin/sh
+# SPDX-License-Identifier: MIT
+# Install Voice Call UCM and the speaker/headset/mute helper.
+# Run as root. Untested on hardware.
+set -eu
+SRC=${1:-$(dirname "$0")}
+AUDIO=${AUDIO_SRC:-$SRC/../audio}
+log() { echo "dodge-callaudio-install: $*"; }
+[ "$(id -u)" = 0 ] || { log "run as root"; exit 1; }
+
+install -D -m 644 "$AUDIO/ucm2/OnePlus/dodge/OnePlus-dodge.conf" \
+	/usr/share/alsa/ucm2/OnePlus/dodge/OnePlus-dodge.conf
+install -D -m 644 "$AUDIO/ucm2/OnePlus/dodge/HiFi.conf" \
+	/usr/share/alsa/ucm2/OnePlus/dodge/HiFi.conf
+install -D -m 644 "$AUDIO/ucm2/OnePlus/dodge/VoiceCall.conf" \
+	/usr/share/alsa/ucm2/OnePlus/dodge/VoiceCall.conf
+mkdir -p /usr/share/alsa/ucm2/conf.d/sm8750
+ln -sfn ../../OnePlus/dodge/OnePlus-dodge.conf \
+	/usr/share/alsa/ucm2/conf.d/sm8750/OnePlus-dodge.conf
+
+install -D -m 755 "$SRC/omamobile-dodge-call-audio" \
+	/usr/local/lib/omamobile/omamobile-dodge-call-audio
+install -D -m 644 "$SRC/callaudiod.service" \
+	/etc/systemd/user/callaudiod.service
+install -D -m 644 "$SRC/omamobile-dodge-call-audio.service" \
+	/etc/systemd/user/omamobile-dodge-call-audio.service
+
+systemctl --global enable callaudiod.service omamobile-dodge-call-audio.service || true
+log "installed; Untested on hardware"

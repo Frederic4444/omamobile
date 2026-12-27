@@ -1,0 +1,134 @@
+#!/bin/sh
+# SPDX-License-Identifier: MIT
+# Drive speakerphone, headset and mute during a call.
+# Open #1529 already switches to HiFi (Earpiece, Mic) on answer and
+# restores the previous profile on hang-up. This helper leaves that
+# earpiece switch alone. It only moves to Voice Call (Speaker) or
+# Voice Call (Headphones), and it mutes the capture ADCs.
+# Untested on hardware.
+set -eu
+
+CARD=${OMAMOBILE_ALSA_CARD:-OnePlusdodge}
+STATE_DIR=${XDG_RUNTIME_DIR:-/tmp}/omamobile-dodge-call-audio
+mkdir -p "$STATE_DIR"
+
+log() { echo "omamobile-dodge-call-audio: $*"; }
+
+have() { command -v "$1" >/dev/null 2>&1; }
+
+active_calls() {
+	if have mmcli; then
+		mmcli -m any --voice-list-calls 2>/dev/null |
+			grep -E 'active|ringing|held|dialing|alerting' || true
+	fi
+}
+
+headset_plugged() {
+	have amixer || return 1
+	amixer -c "$CARD" cget name='Headphone Jack' 2>/dev/null |
+		grep -q 'values=on'
+}
+
+current_profile() {
+	if have pactl; then
+		card=$(pactl list cards short 2>/dev/null | awk '/alsa_card/{print $2; exit}')
+		[ -n "${card:-}" ] || return 0
+		pactl list cards 2>/dev/null | awk -v c="$card" '
+			$1=="Name:" && $2==c {p=1}
+			p && $1=="Active" && $2=="Profile:" {print $3; exit}
+		'
+	fi
+}
+
+set_profile() {
+	want=$1
+	if have pactl; then
+		card=$(pactl list cards short 2>/dev/null | awk '/alsa_card/{print $2; exit}')
+		[ -n "${card:-}" ] || return 0
+		pactl set-card-profile "$card" "$want" 2>/dev/null || true
+	fi
+}
+
+mute_mic() {
+	on=$1
+	if have wpctl; then
+		if [ "$on" = 1 ]; then
+			wpctl set-mute @DEFAULT_AUDIO_SOURCE@ 1 || true
+		else
+			wpctl set-mute @DEFAULT_AUDIO_SOURCE@ 0 || true
+		fi
+	fi
+	if have amixer; then
+		if [ "$on" = 1 ]; then
+			amixer -q -c "$CARD" cset name='ADC1 Switch' 0 || true
+			amixer -q -c "$CARD" cset name='ADC2 Switch' 0 || true
+			amixer -q -c "$CARD" cset name='ADC4 Switch' 0 || true
+		else
+			amixer -q -c "$CARD" cset name='ADC1 Switch' 1 || true
+			amixer -q -c "$CARD" cset name='ADC4 Switch' 1 || true
+		fi
+	fi
+}
+
+enter_call() {
+	if headset_plugged; then
+		set_profile "Voice Call (Headphones)"
+		log "call audio: headset"
+	else
+		# Leave #1529's earpiece profile in place when it is already active.
+		cur=$(current_profile || true)
+		case "$cur" in
+			*"Earpiece"*) log "call audio: earpiece already selected" ;;
+			*)
+				set_profile "Voice Call (Earpiece)"
+				log "call audio: earpiece"
+				;;
+		esac
+	fi
+	if have callaudiocli; then
+		callaudiocli -m call || true
+	fi
+}
+
+leave_call() {
+	mute_mic 0
+	if have callaudiocli; then
+		callaudiocli -m default || true
+	fi
+	log "call audio: left call"
+}
+
+speaker_on() {
+	set_profile "Voice Call (Speaker)"
+	if have callaudiocli; then
+		callaudiocli -s 1 || true
+	fi
+	log "call audio: speakerphone"
+}
+
+case "${1:-watch}" in
+	watch) ;;
+	speaker) speaker_on; exit 0 ;;
+	earpiece) enter_call; exit 0 ;;
+	mute) mute_mic 1; exit 0 ;;
+	unmute) mute_mic 0; exit 0 ;;
+	hangup) leave_call; exit 0 ;;
+	*) echo "usage: $0 [watch|speaker|earpiece|mute|unmute|hangup]" >&2; exit 2 ;;
+esac
+
+in_call=0
+while :; do
+	calls=$(active_calls)
+	if [ -n "$calls" ]; then
+		if [ "$in_call" = 0 ]; then
+			enter_call
+			in_call=1
+		fi
+	else
+		if [ "$in_call" = 1 ]; then
+			leave_call
+			in_call=0
+		fi
+	fi
+	sleep 1
+done

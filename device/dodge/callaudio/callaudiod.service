@@ -1,0 +1,17 @@
+# SPDX-License-Identifier: MIT
+# User unit. Starts only when callaudiod is installed.
+# Untested on hardware.
+[Unit]
+Description=Call audio routing daemon
+After=pipewire.service wireplumber.service
+Wants=pipewire.service
+ConditionPathExists=/usr/bin/callaudiod
+
+[Service]
+Type=dbus
+BusName=org.mobian_project.CallAudio
+ExecStart=/usr/bin/callaudiod
+Restart=on-failure
+
+[Install]
+WantedBy=default.target
