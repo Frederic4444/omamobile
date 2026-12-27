@@ -1,0 +1,24 @@
+# SPDX-License-Identifier: MIT
+# Optional Orange France (MCC/MNC 208/01) mobile data profile.
+# The default dodge profile stays omamobile-cellular.nmconnection with
+# APN internet. Copy this file only when the SIM is Orange France.
+# Sources are in ORANGE-FR.md. Untested on hardware.
+[connection]
+id=orange-fr-cellular
+type=gsm
+autoconnect=true
+autoconnect-priority=-10
+autoconnect-retries=0
+
+[gsm]
+apn=orange
+username=orange
+password=orange
+
+[ipv4]
+method=disabled
+
+[ipv6]
+method=auto
+addr-gen-mode=stable-privacy
+route-metric=700
