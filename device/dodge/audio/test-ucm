@@ -101,8 +101,8 @@ if command -v alsaucm >/dev/null 2>&1 && [ -r /usr/share/alsa/ucm2/ucm.conf ]; t
 	tmp=$(mktemp -d)
 	trap 'rm -rf "$tmp"' EXIT
 	mkdir -p "$tmp/ucm2/conf.virt.d" "$tmp/ucm2/OnePlus"
-	cp -r /usr/share/alsa/ucm2/ucm.conf /usr/share/alsa/ucm2/lib "$tmp/ucm2/"
-	cp -r "$UCM" "$tmp/ucm2/OnePlus/dodge"
+	cp -R /usr/share/alsa/ucm2/ucm.conf /usr/share/alsa/ucm2/lib "$tmp/ucm2/"
+	cp -R "$UCM" "$tmp/ucm2/OnePlus/dodge"
 	cp "$UCM/OnePlus-dodge.conf" "$tmp/ucm2/conf.virt.d/dodgetest.conf"
 	# shellcheck disable=SC2016 # replace the UCM ${CardId} token literally
 	sed -i 's/\${CardId}/0/g' "$tmp/ucm2/OnePlus/dodge/HiFi.conf" \
