@@ -14,7 +14,7 @@ trap 'rm -rf "$TMP"' EXIT
 
 setup() {
 	# setup STATE BOUND USB0
-	rm -rf "$TMP/sys" "$TMP/config"
+	rm -rf "${TMP:?}/sys" "${TMP:?}/config"
 	mkdir -p "$TMP/sys/class/udc/dummy_udc" \
 		"$TMP/sys/class/usb_role/usb_role0" \
 		"$TMP/sys/class/net" \
