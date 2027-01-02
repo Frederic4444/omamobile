@@ -10,13 +10,14 @@
 id=orange-fr-cellular
 type=gsm
 autoconnect=true
-autoconnect-priority=-10
+autoconnect-priority=-5
 autoconnect-retries=0
 
 [gsm]
 apn=orange
 username=orange
 password=orange
+sim-operator-id=20801
 
 [ipv4]
 method=auto

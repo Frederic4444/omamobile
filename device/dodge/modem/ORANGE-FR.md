@@ -4,8 +4,15 @@
 UNTESTED (needs phone). Values below come from public sources only.
 Nothing here was checked on an Orange SIM or on this phone.
 
-The default dodge NetworkManager profile stays APN `internet`. These
-files are optional and are not installed by `device/dodge/modem/install`.
+The default dodge NetworkManager profile stays APN `internet`. This
+profile is optional and is not installed by `device/dodge/modem/install`.
+With an Orange SIM, as root from `device/dodge/modem`:
+
+    install -m 600 orange-fr-cellular.nmconnection /etc/NetworkManager/system-connections/
+    nmcli connection reload
+
+It connects only with an Orange France SIM (`sim-operator-id=20801`) and
+ranks above the default profile.
 
 IMS settings for Orange France wait on `imsd`. They are not in this
 change.
@@ -74,7 +81,6 @@ If an owner later installs mmsd-tng, that daemon writes
 `CarrierMMSProxy` and `MMS_APN` (mmsd-tng README). Orange's
 smartphone pages give MMSC `http://mms.orange.fr` and no MMS proxy.
 Those would be optional mmsd-tng settings, not a dodge package file.
-The invented `MMSC=` / `MMSPROXY=` / `APN=` format is not used.
 
 UNTESTED (needs phone): Orange data, MMS, and whether the live APN
 is `orange` or `orange.fr`.
